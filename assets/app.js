@@ -1,4 +1,4 @@
-const apiUrl = 'index.php?api=patients';
+const storageKey = 'sehatkita-patients-v1';
 const patientList = document.querySelector('#patient-list');
 const patientForm = document.querySelector('#patient-form');
 const searchInput = document.querySelector('#patient-search');
@@ -7,18 +7,18 @@ const submitButton = patientForm.querySelector('button[type="submit"]');
 
 let patients = [];
 
-const today = new Date();
-document.querySelector('#today-label').textContent = new Intl.DateTimeFormat('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-}).format(today);
-document.querySelector('#visit-date').value = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, '0'),
-    String(today.getDate()).padStart(2, '0'),
-].join('-');
+function localDateValue(date = new Date()) {
+    return [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, '0'),
+        String(date.getDate()).padStart(2, '0'),
+    ].join('-');
+}
+
+function setFormError(message) {
+    formError.textContent = message;
+    formError.hidden = !message;
+}
 
 function formatDate(value) {
     const [year, month, day] = value.split('-').map(Number);
@@ -33,16 +33,23 @@ function initials(name) {
     return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 }
 
-function updateStats() {
-    const todayValue = [
-        today.getFullYear(),
-        String(today.getMonth() + 1).padStart(2, '0'),
-        String(today.getDate()).padStart(2, '0'),
-    ].join('-');
+function savePatients(nextPatients) {
+    try {
+        localStorage.setItem(storageKey, JSON.stringify(nextPatients));
+        return true;
+    } catch (error) {
+        setFormError('Data tidak dapat disimpan di browser ini. Periksa ruang penyimpanan atau pengaturan browser.');
+        return false;
+    }
+}
 
+function updateStats() {
+    const today = localDateValue();
     document.querySelector('#total-count').textContent = patients.length;
-    document.querySelector('#today-count').textContent = patients.filter((patient) => patient.visitDate === todayValue).length;
-    document.querySelector('#waiting-count').textContent = patients.filter((patient) => patient.status === 'Menunggu').length;
+    document.querySelector('#today-count').textContent =
+        patients.filter((patient) => patient.visitDate === today).length;
+    document.querySelector('#waiting-count').textContent =
+        patients.filter((patient) => patient.status === 'Menunggu').length;
 }
 
 function renderPatients() {
@@ -110,12 +117,12 @@ function renderPatients() {
     updateStats();
 }
 
-async function loadPatients() {
+function loadPatients() {
     try {
-        const response = await fetch(apiUrl, { headers: { Accept: 'application/json' } });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'Data pasien gagal dimuat.');
-        patients = result.patients;
+        const saved = localStorage.getItem(storageKey);
+        const parsed = saved ? JSON.parse(saved) : [];
+        if (!Array.isArray(parsed)) throw new Error('Format data pasien tidak valid.');
+        patients = parsed;
         renderPatients();
     } catch (error) {
         patientList.replaceChildren();
@@ -123,70 +130,64 @@ async function loadPatients() {
         const cell = document.createElement('td');
         cell.colSpan = 6;
         cell.className = 'empty-state';
-        cell.textContent = error.message;
+        cell.textContent = 'Data lokal tidak dapat dibaca. Periksa pengaturan penyimpanan browser.';
         row.append(cell);
         patientList.append(row);
+        updateStats();
     }
 }
 
-patientForm.addEventListener('submit', async (event) => {
+const today = new Date();
+document.querySelector('#today-label').textContent = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+}).format(today);
+document.querySelector('#visit-date').value = localDateValue(today);
+
+patientForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    formError.hidden = true;
-    submitButton.disabled = true;
-    submitButton.textContent = 'Menyimpan...';
+    setFormError('');
 
     const formData = new FormData(patientForm);
-    const payload = Object.fromEntries(formData.entries());
-    payload.age = Number(payload.age);
+    const patient = {
+        id: `PS-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+        name: String(formData.get('name') || '').trim(),
+        age: Number(formData.get('age')),
+        gender: String(formData.get('gender') || ''),
+        complaint: String(formData.get('complaint') || '').trim(),
+        visitDate: String(formData.get('visitDate') || ''),
+        status: 'Menunggu',
+    };
 
-    try {
-        const response = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify(payload),
-        });
-        const result = response.status === 201 || response.headers.get('content-type')?.includes('application/json')
-            ? await response.json()
-            : {};
-        if (!response.ok) throw new Error(result.error || 'Data pasien gagal disimpan.');
-
-        patientForm.reset();
-        document.querySelector('#visit-date').value = [
-            today.getFullYear(),
-            String(today.getMonth() + 1).padStart(2, '0'),
-            String(today.getDate()).padStart(2, '0'),
-        ].join('-');
-        patients.unshift(result.patient);
-        renderPatients();
-    } catch (error) {
-        formError.textContent = error.message;
-        formError.hidden = false;
-    } finally {
-        submitButton.disabled = false;
-        submitButton.innerHTML = '<span aria-hidden="true">＋</span> Simpan Data Pasien';
+    if (
+        !patient.name || patient.name.length > 100 ||
+        !Number.isInteger(patient.age) || patient.age < 1 || patient.age > 120 ||
+        !['Perempuan', 'Laki-laki'].includes(patient.gender) ||
+        !patient.complaint || patient.complaint.length > 500 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(patient.visitDate)
+    ) {
+        setFormError('Periksa kembali nama, usia, jenis kelamin, keluhan, dan tanggal kunjungan.');
+        return;
     }
+
+    const nextPatients = [patient, ...patients];
+    if (!savePatients(nextPatients)) return;
+    patients = nextPatients;
+    patientForm.reset();
+    document.querySelector('#visit-date').value = localDateValue();
+    renderPatients();
 });
 
-patientList.addEventListener('click', async (event) => {
+patientList.addEventListener('click', (event) => {
     const button = event.target.closest('[data-patient-id]');
     if (!button) return;
 
-    button.disabled = true;
-    try {
-        const response = await fetch(`${apiUrl}&id=${encodeURIComponent(button.dataset.patientId)}`, {
-            method: 'DELETE',
-            headers: { Accept: 'application/json' },
-        });
-        if (!response.ok) {
-            const result = await response.json();
-            throw new Error(result.error || 'Data pasien gagal dihapus.');
-        }
-        patients = patients.filter((patient) => patient.id !== button.dataset.patientId);
-        renderPatients();
-    } catch (error) {
-        button.disabled = false;
-        window.alert(error.message);
-    }
+    const nextPatients = patients.filter((patient) => patient.id !== button.dataset.patientId);
+    if (!savePatients(nextPatients)) return;
+    patients = nextPatients;
+    renderPatients();
 });
 
 searchInput.addEventListener('input', renderPatients);

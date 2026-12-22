@@ -1,21 +1,19 @@
-SEHATKITA - DASHBOARD PASIEN
+SEHATKITA - VERSI GITHUB PAGES
 
-Fitur:
-- Dashboard ringkas: total pasien, kunjungan hari ini, dan pasien menunggu.
-- Form input pasien dengan validasi di browser dan PHP.
-- Daftar pasien yang diperbarui dengan manipulasi DOM JavaScript.
-- Pencarian pasien dan hapus data.
-- Data tersimpan pada data/patients.json melalui endpoint PHP (GET, POST, DELETE).
-- Tampilan responsif untuk desktop dan ponsel.
+Versi ini menggunakan HTML, CSS, JavaScript, dan localStorage browser.
+Tidak memerlukan PHP. Data hanya tersimpan di browser/perangkat yang
+membukanya dan tidak tersinkron ke perangkat lain.
 
-Menjalankan dengan XAMPP:
-1. Salin folder clinic-dashboard ke C:\xampp\htdocs\
-2. Pastikan Apache aktif.
-3. Buka http://localhost/clinic-dashboard/
+Menerbitkan ke GitHub Pages:
+1. Unggah index.html, folder assets, dan README.txt ke root repositori.
+2. Pastikan index.html berada di root repositori.
+3. Buka Settings > Pages di halaman repositori GitHub.
+4. Pada Build and deployment, pilih Deploy from a branch.
+5. Pilih branch main dan folder /(root), lalu Save.
+6. Tunggu proses selesai. Buka URL yang ditampilkan di bagian Pages.
 
-Alternatif dengan PHP built-in server:
-Jalankan dari folder clinic-dashboard:
-php -S 127.0.0.1:8000
-Lalu buka http://127.0.0.1:8000/
+URL umumnya berbentuk:
+https://USERNAME.github.io/NAMA-REPOSITORY/
 
-Pastikan folder data dapat ditulis oleh PHP agar data pasien bisa disimpan.
+Gunakan hanya data contoh. Jangan simpan data pasien sungguhan di browser
+atau repositori publik.
